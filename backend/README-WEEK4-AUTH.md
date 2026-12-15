@@ -30,7 +30,7 @@ Missing/invalid request fields return 400; missing, expired, or invalid access t
 POST /auth/signup
 Content-Type: application/json
 
-{"email":"you@example.com","password":"strong-password","username":"player"}
+{"email":"you@example.com","password":"strong-password"}
 ```
 
 ### Login
