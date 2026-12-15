@@ -179,3 +179,8 @@ Key test areas include:
 * JWT authentication
 * Game-result persistence
 * Frontend and backend integration
+
+
+## Backend Engineering — Week 4 (BE-03)
+
+A Supabase Auth REST API has been added alongside the existing GraphQL game backend. See [Week 4 Auth implementation and setup](backend/README-WEEK4-AUTH.md) for configuration, endpoint documentation, and the verification checklist. Swagger UI is served at `/docs` when the backend is running.
