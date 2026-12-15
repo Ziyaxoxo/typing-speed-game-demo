@@ -67,19 +67,19 @@ export async function handleRestAuth(req: IncomingMessage, res: ServerResponse):
     return true;
   }
 
-  if (path === '/api/public' && method === 'GET') {
+  if (path === '/public/info' && method === 'GET') {
     json(res, 200, { message: 'This endpoint is public.' });
     return true;
   }
 
-  if (path === '/api/protected' && method === 'GET') {
+  if (path === '/protected/profile' && method === 'GET') {
     const user = await authenticateRequest(req);
     if (!user) { json(res, 401, { error: 'Unauthorized. Provide a valid Bearer token.' }); return true; }
     json(res, 200, { message: 'You are authenticated.', user: { id: user.id, email: user.email } });
     return true;
   }
 
-  if (path === '/api/auth/signup' && method === 'POST') {
+  if (path === '/auth/signup' && method === 'POST') {
     try {
       const body = await readBody(req);
       const email = typeof body.email === 'string' ? body.email.trim() : '';
@@ -99,7 +99,7 @@ export async function handleRestAuth(req: IncomingMessage, res: ServerResponse):
     return true;
   }
 
-  if (path === '/api/auth/login' && method === 'POST') {
+  if (path === '/auth/login' && method === 'POST') {
     try {
       const body = await readBody(req);
       const email = typeof body.email === 'string' ? body.email.trim() : '';
@@ -114,14 +114,14 @@ export async function handleRestAuth(req: IncomingMessage, res: ServerResponse):
     return true;
   }
 
-  if (path === '/api/auth/me' && method === 'GET') {
+  if (path === '/protected/profile' && method === 'GET') {
     const user = await authenticateRequest(req);
     if (!user) { json(res, 401, { error: 'Unauthorized. Provide a valid Bearer token.' }); return true; }
     json(res, 200, { user });
     return true;
   }
 
-  if (path === '/api/auth/logout' && method === 'POST') {
+  if (path === '/auth/logout' && method === 'POST') {
     const user = await authenticateRequest(req);
     if (!user) { json(res, 401, { error: 'Unauthorized. Provide a valid Bearer token.' }); return true; }
     try {
@@ -144,11 +144,11 @@ const openApiSpec = {
   servers: [{ url: 'http://localhost:4000' }],
   components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } },
   paths: {
-    '/api/public': { get: { summary: 'Public endpoint', responses: { '200': { description: 'Public response' } } } },
-    '/api/auth/signup': { post: { summary: 'Create an account', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['email', 'password'], properties: { email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 6 }, username: { type: 'string' } } } } } }, responses: { '201': { description: 'Account created' }, '400': { description: 'Invalid input' } } } },
-    '/api/auth/login': { post: { summary: 'Login', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['email', 'password'], properties: { email: { type: 'string' }, password: { type: 'string' } } } } } }, responses: { '200': { description: 'Authenticated; returns access token' }, '400': { description: 'Invalid input' }, '401': { description: 'Invalid credentials' } } } },
-    '/api/auth/me': { get: { summary: 'Get current user', security: [{ bearerAuth: [] }], responses: { '200': { description: 'Authenticated user' }, '401': { description: 'Unauthorized' } } } },
-    '/api/protected': { get: { summary: 'Example protected endpoint', security: [{ bearerAuth: [] }], responses: { '200': { description: 'Protected response' }, '401': { description: 'Unauthorized' } } } },
-    '/api/auth/logout': { post: { summary: 'Logout and revoke current session', security: [{ bearerAuth: [] }], responses: { '204': { description: 'Logged out' }, '401': { description: 'Unauthorized' } } } },
+    '/public/info': { get: { summary: 'Public endpoint', responses: { '200': { description: 'Public response' } } } },
+    '/auth/signup': { post: { summary: 'Create an account', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['email', 'password'], properties: { email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 6 }, username: { type: 'string' } } } } } }, responses: { '201': { description: 'Account created' }, '400': { description: 'Invalid input' } } } },
+    '/auth/login': { post: { summary: 'Login', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['email', 'password'], properties: { email: { type: 'string' }, password: { type: 'string' } } } } } }, responses: { '200': { description: 'Authenticated; returns access token' }, '400': { description: 'Invalid input' }, '401': { description: 'Invalid credentials' } } } },
+    '/protected/profile': { get: { summary: 'Get current user', security: [{ bearerAuth: [] }], responses: { '200': { description: 'Authenticated user' }, '401': { description: 'Unauthorized' } } } },
+    '/protected/profile': { get: { summary: 'Example protected endpoint', security: [{ bearerAuth: [] }], responses: { '200': { description: 'Protected response' }, '401': { description: 'Unauthorized' } } } },
+    '/auth/logout': { post: { summary: 'Logout and revoke current session', security: [{ bearerAuth: [] }], responses: { '204': { description: 'Logged out' }, '401': { description: 'Unauthorized' } } } },
   },
 };
