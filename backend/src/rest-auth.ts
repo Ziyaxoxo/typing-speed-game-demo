@@ -1,9 +1,16 @@
 import type { IncomingMessage, ServerResponse } from 'http';
+import { createClient } from '@supabase/supabase-js';
 
 type SupabaseUser = { id: string; email?: string; user_metadata?: Record<string, unknown> };
 
 const supabaseUrl = () => process.env.SUPABASE_URL?.replace(/\/$/, '');
 const supabaseKey = () => process.env.SUPABASE_ANON_KEY;
+const supabase = () => {
+  const url = supabaseUrl();
+  const key = supabaseKey();
+  if (!url || !key) throw new Error('Supabase is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY.');
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+};
 
 function json(res: ServerResponse, status: number, payload: unknown) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -18,23 +25,18 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
   catch { throw new Error('Request body must be valid JSON'); }
 }
 
-async function supabaseRequest(path: string, method: string, body?: unknown, accessToken?: string) {
-  const base = supabaseUrl();
-  const key = supabaseKey();
-  if (!base || !key) throw new Error('Supabase is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY.');
-  const response = await fetch(`${base}/auth/v1/${path}`, {
-    method,
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${accessToken || key}`,
-      'Content-Type': 'application/json',
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  const raw = await response.text();
-  let data: any = {};
-  try { data = raw ? JSON.parse(raw) : {}; } catch { data = { message: raw }; }
-  return { response, data };
+/** Reusable bearer-token middleware: validates the access token with Supabase Auth. */
+export async function authenticateRequest(req: IncomingMessage): Promise<SupabaseUser | null> {
+  const header = req.headers.authorization;
+  if (!header?.startsWith('Bearer ')) return null;
+  const token = header.slice(7).trim();
+  if (!token) return null;
+  try {
+    const { data, error } = await supabase().auth.getUser(token);
+    return !error && data.user ? data.user as SupabaseUser : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Reusable bearer-token middleware: validates the access token with Supabase Auth. */
@@ -114,14 +116,8 @@ export async function handleRestAuth(req: IncomingMessage, res: ServerResponse):
     return true;
   }
 
-  if (path === '/protected/profile' && method === 'GET') {
-    const user = await authenticateRequest(req);
-    if (!user) { json(res, 401, { error: 'Unauthorized. Provide a valid Bearer token.' }); return true; }
-    json(res, 200, { user });
-    return true;
-  }
 
-  if (path === '/auth/logout' && method === 'POST') {
+  if (path === '/protected/dashboard' && method === 'GET') {\n    const user = await authenticateRequest(req);\n    if (!user) { json(res, 401, { error: 'Invalid or expired token' }); return true; }\n    json(res, 200, { message: 'Welcome to your dashboard.', user: { id: user.id, email: user.email } });\n    return true;\n  }\n\n  if (path === '/auth/logout' && method === 'POST') {
     const user = await authenticateRequest(req);
     if (!user) { json(res, 401, { error: 'Unauthorized. Provide a valid Bearer token.' }); return true; }
     try {
@@ -148,7 +144,7 @@ const openApiSpec = {
     '/auth/signup': { post: { summary: 'Create an account', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['email', 'password'], properties: { email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 6 }, username: { type: 'string' } } } } } }, responses: { '201': { description: 'Account created' }, '400': { description: 'Invalid input' } } } },
     '/auth/login': { post: { summary: 'Login', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['email', 'password'], properties: { email: { type: 'string' }, password: { type: 'string' } } } } } }, responses: { '200': { description: 'Authenticated; returns access token' }, '400': { description: 'Invalid input' }, '401': { description: 'Invalid credentials' } } } },
     '/protected/profile': { get: { summary: 'Get current user', security: [{ bearerAuth: [] }], responses: { '200': { description: 'Authenticated user' }, '401': { description: 'Unauthorized' } } } },
-    '/protected/profile': { get: { summary: 'Example protected endpoint', security: [{ bearerAuth: [] }], responses: { '200': { description: 'Protected response' }, '401': { description: 'Unauthorized' } } } },
+    '/protected/dashboard': { get: { summary: 'Protected dashboard', security: [{ bearerAuth: [] }], responses: { '200': { description: 'Protected response' }, '401': { description: 'Unauthorized' } } } },
     '/auth/logout': { post: { summary: 'Logout and revoke current session', security: [{ bearerAuth: [] }], responses: { '204': { description: 'Logged out' }, '401': { description: 'Unauthorized' } } } },
   },
 };
